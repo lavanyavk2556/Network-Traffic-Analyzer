@@ -5,4 +5,5 @@ __pycache__/
 sample.pcapng
 main_backup.py
 output/source_ip_analysis.csv
-
+uploaded_capture.pcapng
+output/unusual_traffic.csv

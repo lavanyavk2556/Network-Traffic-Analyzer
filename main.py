@@ -24,9 +24,13 @@ total_packets = 0
 tcp_count = 0
 udp_count = 0
 
-try:
-    reader = RawPcapNgReader("sample.pcapng")
+import sys
+import os
 
+pcap_file = sys.argv[1] if len(sys.argv) > 1 else "sample.pcapng"
+
+try:
+    reader = RawPcapNgReader(pcap_file)
     for packet_data, metadata in reader:
         total_packets += 1
         data = bytes(packet_data)
@@ -139,31 +143,59 @@ try:
     
     print("\n--- UNUSUAL TRAFFIC DETECTION ---")
 
-    alerts_found = False
+    alerts = []
 
+    # Check destination IP count
     for ip, destinations in source_destinations.items():
         if len(destinations) > 20:
-            print("Review: Source", ip,
-                  "contacted", len(destinations),
-                  "different destination IPs.")
-            alerts_found = True
+            message = f"Source {ip} contacted {len(destinations)} different destination IPs."
+            print("Review:", message)
 
+            alerts.append({
+                "Source IP": ip,
+                "Alert Type": "Multiple Destination IPs",
+                "Details": message,
+                "Count": len(destinations)
+            })
+
+    # Check destination port count
     for ip, destination_ports in source_ports.items():
         if len(destination_ports) > 15:
-            print("Review: Source", ip,
-                  "contacted", len(destination_ports),
-                  "different destination ports.")
-            alerts_found = True
+            message = f"Source {ip} contacted {len(destination_ports)} different destination ports."
+            print("Review:", message)
 
+            alerts.append({
+                "Source IP": ip,
+                "Alert Type": "Multiple Destination Ports",
+                "Details": message,
+                "Count": len(destination_ports)
+            })
+
+    # Check TCP SYN-only packets
     for ip, count in syn_only_count.items():
         if count > 10:
-            print("Review: Source", ip,
-                  "sent", count, "TCP SYN-only packets.")
-            alerts_found = True
+            message = f"Source {ip} sent {count} TCP SYN-only packets."
+            print("Review:", message)
 
-    if not alerts_found:
+            alerts.append({
+                "Source IP": ip,
+                "Alert Type": "Excessive TCP SYN-only Packets",
+                "Details": message,
+                "Count": count
+            })
+
+    if not alerts:
         print("No unusual traffic indicators found.")
 
+    # Export unusual traffic alerts
+    alerts_df = pd.DataFrame(
+        alerts,
+        columns=["Source IP", "Alert Type", "Details", "Count"]
+    )
+
+    alerts_df.to_csv("output/unusual_traffic.csv", index=False)
+
+    print("Unusual traffic report generated successfully!")
     # Export protocol summary to CSV
     protocol_df = pd.DataFrame(
         list(protocols.items()),
